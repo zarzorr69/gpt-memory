@@ -1,10 +1,80 @@
-# Restore the source snapshot
+# GPT Memory setup guide
+
+## Quick start
+
+Use the [one-line installer in the README](../README.md#install-on-linux)
+from an authenticated GitHub account, or run `bash install.sh` from a clone.
+You can restart setup after a failure; it does not silently overwrite different
+runtime files, existing vault configuration, model aliases, or MCP definitions.
+
+The wizard asks where your vault lives, which eligible model to use (recommended
+`qwen3-vl:8b-instruct`), whether to opt into ChatGPT capture, optional Codex
+registration, maintenance timers, and local verification. Choose your mounted
+drive and enter an absolute vault path if the vault is not listed. Existing
+registered vaults are read from Obsidian's local registry; the installer never
+edits that registry. If GPT Memory is already configured, the same vault is
+reused; migration to another drive is a separate operation.
+
+On a first install the runtime requires 64K native context and tool support.
+Models are inspected via Ollama's local API. The installed alias
+`hermes-instruct:8b` is the memory compiler's stable internal name, not a
+second model download. A rerun never overwrites that alias. If you want to try
+another model interactively, use the model menu in Hermes or `hermes-select`;
+changing the compiler's alias is a separate reviewed operation. An existing
+non-local profile is not overwritten. The installer requires the standard
+`~/.local/share`, `~/.config` and `~/.local/bin/hermes` layout because the
+captured services/launchers rely on it.
+
+## Finish and test
+
+- Obsidian: open the printed folder as a vault; enable the Agent Client
+  community plugin; add the executable printed by setup as a custom ACP
+  agent with no arguments. Keep edit mode Default. Native desktop Obsidian
+  is recommended so it can spawn Hermes on the host.
+- ChatGPT capture (only if selected): load the printed unpacked extension in
+  Chrome/Chromium/Brave. Open a conversation; check the sync status and both
+  user/assistant revision counts. This is not an account-wide export.
+- After changes, use a new chat. If the prefetch plugin is not invoked and a
+  gateway is running, restart the relevant/shared gateway when all sessions
+  are idle. Never restart an active agent automatically.
+- Open a real dated project note, then ask “Where did we leave off with
+  [project name]?” Check the exact newest applicable source date and path,
+  not simply a successful response. A blank vault has no past memory to
+  retrieve. The ACP handshake test creates an empty Hermes session but sends
+  no model prompt; the optional inference smoke test loads the model.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Private repo download fails | `gh auth status`, repo access, and the token's repository Contents permission. Run `gh auth login` if necessary. |
+| Ollama unavailable | `ollama list`; `curl -fsS http://127.0.0.1:11434/api/tags`; ensure the local service is running. Do not expose it to the LAN. |
+| Model rejected | Must advertise completion/tools and at least 64K native context. Pick a supported model, not a cloud tag. |
+| Out of memory or slow | Use a smaller 64K-capable model on fresh setup; avoid running multiple large models simultaneously. The captured wiki runtime has fixed context requests. |
+| Runtime file differs | Setup intentionally stops. Back up your personal installation; compare changes before any replacement. Do not delete the vault or overwrite a live config to force setup. |
+| MCP inaccessible | In a new terminal run `hermes -p zarzor-obsidian mcp list` and `hermes -p zarzor-obsidian mcp test zarzor-knowledge-search`. |
+| Obsidian agent stays loading | Verify native Obsidian, absolute launcher and no args; run `hermes -p zarzor-obsidian acp --check`; inspect local `~/.local/state/zarzor-ai-brain/acp-launch.log`. Launching ACP with /dev/null as stdin is not a valid pipe handshake. |
+| Prefetch retrieves stale notes | Inspect `~/.hermes/profiles/zarzor-obsidian/logs/zarzor-context-prefetch.jsonl` for hook registration and injection. Close old chats and restart the idle gateway if needed. |
+| Historical audit reports missing entries | A fresh vault intentionally has no original owner's personal 13-note import; this is not a failed source integrity check. Use continuity audit to inspect sources/links. |
+| Debian/AppImage launch issues | Install missing platform dependencies for the official Obsidian package or AppImage; the installer does not disable Electron sandboxing or modify permissions to bypass it. |
+
+The default model is local, and fresh auxiliary tasks are configured to use
+the main model. This is not a network sandbox: explicit web research,
+third-party skills, plugins, or a deliberate cloud switch may use the
+network. Existing profile settings are preserved; review any user-defined
+auxiliary/fallback provider settings before using sensitive data. Never
+attach the raw archive tool to a cloud profile.
+
+The following procedural steps are the older manual restore path, retained
+for debugging and users who want granular control.
+
+## Advanced manual recovery: restore the source snapshot
 
 Prerequisites on Linux: Python 3.10+ (use the versions supported by your
 Hermes and Ollama), Git, systemd user services, Obsidian, Agent Client
 community plugin, a Chromium-based browser for optional capture, Ollama,
-Hermes Agent, and Codex CLI if wanted. Install those separately from their
-official sources. Do not download models or enable services automatically.
+Hermes Agent, and Codex CLI if wanted. For the manual route, install those separately from their
+official sources. This section does not download models or enable services automatically.
 Existing models are not bundled.
 
 ## 1. Verify and install code

@@ -502,7 +502,9 @@ def manifest_entries(repo):
 
 def check_repo_tree(repo, entries):
     allowed = {e["path"] for e in entries} | {"README.md", ".gitignore", "snapshot-manifest.json",
-                "gpt-memory-export.py", "examples/SETUP.md", "examples/agent-instructions.md"}
+                "gpt-memory-export.py", "examples/SETUP.md", "examples/agent-instructions.md",
+                "install.sh", "gpt-memory-setup.py", "skills/gpt-memory/SKILL.md",
+                "tests/test_setup.py"}
     for base, dirs, names in os.walk(repo, followlinks=False):
         here=Path(base)
         if here == repo:
@@ -514,6 +516,8 @@ def check_repo_tree(repo, entries):
             rel=path.relative_to(repo).as_posix()
             need(rel in allowed, "Unexpected repository file: "+rel+" (review before publishing)")
             need(not path.is_symlink(), "Symlink in repository: "+rel)
+            if rel in {"install.sh", "gpt-memory-setup.py", "skills/gpt-memory/SKILL.md", "tests/test_setup.py"}:
+                scan(read_code(path), rel)
 
 
 def export(repo, legacy):
@@ -547,6 +551,19 @@ def export(repo, legacy):
         # Copy own trusted exporter/restore script; no live private config.
         data=read_code(Path(__file__))
         put(staging,"gpt-memory-export.py",data)
+        # When run from the maintained checkout, retain its reviewed installer
+        # and docs. A standalone downloaded exporter still makes a source-only
+        # snapshot with the embedded manual recovery guide.
+        checkout = safe_path(Path(__file__).parent)
+        installer_files = ("install.sh", "gpt-memory-setup.py", "skills/gpt-memory/SKILL.md", "tests/test_setup.py")
+        if all((checkout/rel).is_file() for rel in installer_files):
+            for rel in (*installer_files, "README.md", "examples/SETUP.md"):
+                data = read_code(checkout/rel)
+                scan(data, rel)
+                if rel in ("README.md", "examples/SETUP.md"):
+                    (staging/rel).write_bytes(data)
+                else:
+                    put(staging, rel, data)
         # Record public shape of optional omissions without workstation paths.
         opt=[r[1] for r in plan(HOME,APP,CONFIG,legacy) if not r[4] and r[1] not in files]
         meta={"format":1,"files":entries,"optional_not_present":opt,
@@ -616,7 +633,13 @@ def install_runtime(repo,vault,browser):
               "allowed_origins":["chrome-extension://"+extid+"/"]}
         for brand in ("google-chrome","chromium","BraveSoftware/Brave-Browser"):
             p=CONFIG/brand/"NativeMessagingHosts/io.zarzor.chatgpt_sync.json"
-            pending[p]=((json.dumps(host,indent=2)+"\n").encode(),0o600)
+            if p.exists():
+                existing=json.loads(read_code(p))
+                need({k:v for k,v in existing.items() if k!="description"} ==
+                     {k:v for k,v in host.items() if k!="description"},
+                     "Existing different browser host: "+str(p))
+            else:
+                pending[p]=((json.dumps(host,indent=2)+"\n").encode(),0o600)
     # Check conflicts before writing; no overwrite or service startup.
     for p,(data,mode) in pending.items():
         safe_path(p)
