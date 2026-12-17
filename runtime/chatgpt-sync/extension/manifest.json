@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Zarzor ChatGPT Sync",
+  "version": "1.2.0",
+  "description": "Always-on local archive of rendered ChatGPT messages. No remote service.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAycpmiRW1GM9puFu/HTSd/FILDp/6Px0zWUzG6h4tCeYTUaA7RPVEEadIFpqE6NaJIGfsGaAY1YX281koetGn9ZlG4Y2Ha9YdxcmmhUwVH8ptKuKINYolqwEZodBVjF91JTUgik7q5leGCdtoDjLxpxeJCCTisWZ74feYEQ7lnZuHxJbYp1traZ7sdBnyr/aQmrmTM1wA5VaKVXFk1XcS9fXlz6dJTBk9wtHopS2Odb2pnTTCbk8Kdjb/tq9BxKUEQWVAEy0VxLQn4rWXl29GExa+Chs0gB/V/lCnBpCn5Edp0Y3bSre992BZuQqV9G0ajksCpaTGSwWfSTajiehGDQIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "storage",
+    "unlimitedStorage",
+    "alarms"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Zarzor Sync \u2014 ! means queued/error"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

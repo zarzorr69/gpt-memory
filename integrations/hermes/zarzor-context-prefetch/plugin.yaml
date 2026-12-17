@@ -1,0 +1,3 @@
+name: zarzor-context-prefetch
+version: 1.0.0
+description: Read-only latest project timeline context for the local Zarzor Obsidian profile.

@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily Zarzor AI Brain ingest
+
+[Timer]
+OnCalendar=*-*-* 21:00:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target

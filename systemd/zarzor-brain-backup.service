@@ -1,0 +1,9 @@
+[Unit]
+Description=Zarzor AI Brain backup
+
+[Service]
+Type=oneshot
+ExecStart="/usr/bin/python3" "@APP@/maintenance/maintenance.py" "--compiler" "@APP@/maintenance/compiler.py" "--backup-dir" "@APP@/vault-backups" --backup
+Nice=10
+UMask=0077
+TimeoutStartSec=45min

@@ -1,0 +1,4 @@
+#!/bin/sh
+umask 077
+echo "$(date -Is) PROFILE=zarzor-obsidian PID=$$" >> "$HOME/.local/state/zarzor-ai-brain/acp-launch.log"
+exec @HOME@/.local/bin/hermes -p zarzor-obsidian acp

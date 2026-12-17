@@ -1,0 +1,11 @@
+[Unit]
+Description=Zarzor ChatGPT local knowledge sync
+[Service]
+Type=simple
+ExecStart="/usr/bin/python3" "@APP@/chatgpt-sync/sync.py" --worker
+Restart=on-failure
+RestartSec=10
+Nice=10
+UMask=0077
+[Install]
+WantedBy=default.target

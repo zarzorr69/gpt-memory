@@ -1,0 +1,7 @@
+[Unit]
+Description=Weekly Zarzor AI Brain maintenance
+[Timer]
+OnCalendar=Sun *-*-* 23:30:00
+Persistent=false
+[Install]
+WantedBy=timers.target

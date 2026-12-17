@@ -1,0 +1,207 @@
+{
+  "format": 1,
+  "files": [
+    {
+      "path": "runtime/brain.py",
+      "kind": "runtime",
+      "target": "brain.py",
+      "sha256": "da9229f1966dc71511dbcb265394556cc04801b3f91b9c329344d7105ee182f3",
+      "bytes": 32221
+    },
+    {
+      "path": "runtime/hermes-memory-adapter.py",
+      "kind": "runtime",
+      "target": "hermes-memory-adapter.py",
+      "sha256": "247bc8e4fdd80a16465312447c5d17aa55aaaa081fdeb3de601030f0f60ceae1",
+      "bytes": 11473
+    },
+    {
+      "path": "runtime/knowledge-search.py",
+      "kind": "runtime",
+      "target": "knowledge-search.py",
+      "sha256": "1f49f76592e483d6300e5377dad2261c3b70a9363b46fa9e9148cc3ca785b353",
+      "bytes": 21518
+    },
+    {
+      "path": "runtime/sync-tools.py",
+      "kind": "runtime",
+      "target": "sync-tools.py",
+      "sha256": "76589ba6e44a98e85a925e9fac226bca33be61048248833d1b927f4943b59ff0",
+      "bytes": 13194
+    },
+    {
+      "path": "runtime/maintenance/compiler.py",
+      "kind": "runtime",
+      "target": "maintenance/compiler.py",
+      "sha256": "2a54d7feb393bec02f542ff82157d242a521cf7ab97b3454cdf73ee3924cb939",
+      "bytes": 13928
+    },
+    {
+      "path": "runtime/maintenance/maintenance.py",
+      "kind": "runtime",
+      "target": "maintenance/maintenance.py",
+      "sha256": "634149069e31f288f05ba8aaf1eee21fa55df14855da103bae2dc3e38ef909c9",
+      "bytes": 7377
+    },
+    {
+      "path": "runtime/continuity/continuity.py",
+      "kind": "runtime",
+      "target": "continuity/continuity.py",
+      "sha256": "f387d1c0d4b99e6e7edd753635f9b68e7f12b93fbcf53942b9a54f255c3f9d20",
+      "bytes": 12915
+    },
+    {
+      "path": "runtime/continuity/synthesis.py",
+      "kind": "runtime",
+      "target": "continuity/synthesis.py",
+      "sha256": "a476ea800d4d86397a0e8894ecac111e73258bf956111fffd7bce454505b7115",
+      "bytes": 19242
+    },
+    {
+      "path": "runtime/chatgpt-sync/sync.py",
+      "kind": "runtime",
+      "target": "chatgpt-sync/sync.py",
+      "sha256": "fcf1e22c9ceb9e99b6d0da7dafaa56a398fe85ac302534f92a2ce28c63d5d2e8",
+      "bytes": 34868
+    },
+    {
+      "path": "runtime/chatgpt-sync/extension/manifest.json",
+      "kind": "runtime",
+      "target": "chatgpt-sync/extension/manifest.json",
+      "sha256": "06fbcf8b9bf347a66608d61df2f1f6b88bfb4481bf4d1215384fcda24633941e",
+      "bytes": 1026
+    },
+    {
+      "path": "runtime/chatgpt-sync/extension/content.js",
+      "kind": "runtime",
+      "target": "chatgpt-sync/extension/content.js",
+      "sha256": "8c6620f23859546f3049b8ec88c1ddca7368c57771b46d170b3d49a64073bad6",
+      "bytes": 9624
+    },
+    {
+      "path": "runtime/chatgpt-sync/extension/background.js",
+      "kind": "runtime",
+      "target": "chatgpt-sync/extension/background.js",
+      "sha256": "a701f81eacbc9c82c8e5b1d8a2673fdd2fb95b71488e90a7d5345a8e37732a97",
+      "bytes": 3062
+    },
+    {
+      "path": "integrations/hermes/zarzor-context-prefetch/__init__.py",
+      "kind": "plugin",
+      "target": "__init__.py",
+      "sha256": "65de1618488b406c595d449328e12334aff0825b83663d393937840fe8ccaf8f",
+      "bytes": 14960
+    },
+    {
+      "path": "integrations/hermes/zarzor-context-prefetch/plugin.yaml",
+      "kind": "plugin",
+      "target": "plugin.yaml",
+      "sha256": "e0ca790cf25e3edee03ff423ac0712739156e7ee1e2f51ccc85b00be3345581e",
+      "bytes": 139
+    },
+    {
+      "path": "launchers/zarzor-brain",
+      "kind": "launcher",
+      "target": "zarzor-brain",
+      "sha256": "4160846be0e808175d7164cd4aed60292d5c3667ea1598552576dc257025f259",
+      "bytes": 10558
+    },
+    {
+      "path": "launchers/hermes-select",
+      "kind": "launcher",
+      "target": "hermes-select",
+      "sha256": "1927d03f9ecc6381d3281e84bd3d7a5d5df39ae4c7085cc22c725c44c2575eb4",
+      "bytes": 7640
+    },
+    {
+      "path": "launchers/zarzor-chatgpt-sync",
+      "kind": "launcher",
+      "target": "zarzor-chatgpt-sync",
+      "sha256": "c6f06ded9f47c45294b4bf815744522a1994dc34a204948e9a3e1e21ac13a1fd",
+      "bytes": 64
+    },
+    {
+      "path": "launchers/zarzor-obsidian-acp",
+      "kind": "launcher",
+      "target": "zarzor-obsidian-acp",
+      "sha256": "04983e65ddd778ee966291845afff6a3aa33826331ea1a00e65076a4897e89a2",
+      "bytes": 178
+    },
+    {
+      "path": "launchers/native-host",
+      "kind": "native",
+      "target": "chatgpt-sync/native-host",
+      "sha256": "510e8289daf340ee959e08fcd9c8832a159c595f236b4bb487de53720d573d09",
+      "bytes": 73
+    },
+    {
+      "path": "systemd/zarzor-brain-ingest.service",
+      "kind": "unit",
+      "target": "zarzor-brain-ingest.service",
+      "sha256": "4e91e05177adb7b86cec293601624c28db0640901f3a8dc6a3c187c6c8c3b60c",
+      "bytes": 262
+    },
+    {
+      "path": "systemd/zarzor-brain-ingest.timer",
+      "kind": "unit",
+      "target": "zarzor-brain-ingest.timer",
+      "sha256": "d35238a05b79543c7a14f1f4c71cc82f608983827704e83c6e1ce7f673494a15",
+      "bytes": 134
+    },
+    {
+      "path": "systemd/zarzor-brain-backup.service",
+      "kind": "unit",
+      "target": "zarzor-brain-backup.service",
+      "sha256": "b1d858f0ae9bd7ee3f0e348fffe758fd8fe31446d3e34272a12c41ea6d3aec3b",
+      "bytes": 262
+    },
+    {
+      "path": "systemd/zarzor-brain-backup.timer",
+      "kind": "unit",
+      "target": "zarzor-brain-backup.timer",
+      "sha256": "2f7879c84aa59add13c50a57faa3fa39f1cf1ef8b5ff7f499423452ae7d8cf56",
+      "bytes": 134
+    },
+    {
+      "path": "systemd/zarzor-brain-weekly.service",
+      "kind": "unit",
+      "target": "zarzor-brain-weekly.service",
+      "sha256": "34b93ea0a58a04f108b8d67cf6263f2b0bed212ca041ade7a446253fb6d1bad6",
+      "bytes": 294
+    },
+    {
+      "path": "systemd/zarzor-brain-weekly.timer",
+      "kind": "unit",
+      "target": "zarzor-brain-weekly.timer",
+      "sha256": "0cccc0e9a8e98c750ab37d63dcdbecb373eefcd0d9a8e315ac638a18ce01aade",
+      "bytes": 142
+    },
+    {
+      "path": "systemd/zarzor-chatgpt-sync.service",
+      "kind": "unit",
+      "target": "zarzor-chatgpt-sync.service",
+      "sha256": "c6ebb36be40c9de5caa6a1ee87d78fa1f781d5145efea3f3bebc95249307c999",
+      "bytes": 230
+    }
+  ],
+  "optional_not_present": [
+    "runtime/manager.py",
+    "runtime/manage.py",
+    "runtime/brain-manager.py",
+    "runtime/ai-brain-manager.py",
+    "runtime/zarzor-brain.py",
+    "runtime/zarzor-ai-brain-manager.py",
+    "runtime/cli.py",
+    "runtime/hermes-select.py",
+    "runtime/model-selector.py",
+    "runtime/hermes-model-selector.py",
+    "runtime/selector.py",
+    "runtime/manager/manager.py",
+    "runtime/manager/cli.py",
+    "runtime/manager/brain-manager.py",
+    "runtime/manager/zarzor-brain.py",
+    "runtime/model-selector/selector.py"
+  ],
+  "legacy_installers_included": false,
+  "data_included": false
+}

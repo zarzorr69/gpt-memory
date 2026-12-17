@@ -1,0 +1,8 @@
+[Unit]
+Description=Zarzor AI Brain weekly integrity and synthesis
+[Service]
+Type=oneshot
+ExecStart="/usr/bin/python3" "@APP@/continuity/continuity.py" "--compiler" "@APP@/maintenance/compiler.py" "--synthesis" "@APP@/continuity/synthesis.py" "--weekly"
+Nice=10
+UMask=0077
+TimeoutStartSec=45min

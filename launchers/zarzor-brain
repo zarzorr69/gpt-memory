@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Zarzor AI Brain V3: management console for an existing verified Linux installation.
+Does not reinstall, migrate, overwrite agent configurations or create a vault.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.request
+
+HOME = Path.home()
+APP = Path(os.environ.get('XDG_DATA_HOME', HOME/'.local/share'))/'zarzor-ai-brain'
+BIN = HOME/'.local/bin'
+MODEL = 'hermes-instruct:8b'
+TOOLS = 'mcp-zarzor-hermes-memory,mcp-zarzor-knowledge-search'
+SERVERS = ('zarzor-hermes-memory', 'zarzor-knowledge-search')
+PROFILE = 'zarzor-openai'
+TIMERS = tuple(f'zarzor-brain-{x}.timer' for x in ('ingest','backup','weekly'))
+SERVICES = tuple(x.replace('.timer','.service') for x in TIMERS)
+
+
+def need(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+def file(path):
+    need(path.is_file() and not path.is_symlink(), f'Missing or symlinked file: {path}')
+    return str(path)
+
+
+def vault():
+    v = Path(json.loads(Path(file(APP/'config.json')).read_text())['vault'])
+    need(v.is_absolute() and v.is_dir(), 'Configured vault unavailable; no fallback will be created')
+    if v.is_relative_to('/mnt/hdd'):
+        need(os.path.ismount('/mnt/hdd'), '/mnt/hdd not mounted')
+    b = v/'AI-Brain'
+    need(b.resolve().is_relative_to(v.resolve()), 'AI-Brain escapes vault')
+    file(b/'06-System/System-Map.md')
+    return v
+
+
+def run(args, check=True):
+    return subprocess.run([str(x) for x in args], check=check).returncode
+
+
+def py(path, *args):
+    return [sys.executable, file(path), *args]
+
+
+def systemctl(*args):
+    return ['systemctl','--user',*args]
+
+
+def local_cmd(full=False):
+    args = ['hermes','-p','default','chat','--provider','custom','--base-url','http://127.0.0.1:11434/v1','--api-key','no-key','--model',MODEL]
+    if not full:
+        args += ['--toolsets',TOOLS]
+    return args
+
+
+def cloud_cmd(memory=False):
+    # Default cloud launch is delegated to the existing profile. This is not a sandbox.
+    args = ['hermes','-p',PROFILE,'chat','--provider','openai-codex']
+    if memory:
+        args += ['--toolsets',TOOLS]
+    return args
+
+
+def confirm(message):
+    return input(message+' [y/N]: ').strip().lower() in ('yes','y')
+
+
+def query_ollama():
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self,*args,**kwargs): return None
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+    with opener.open('http://127.0.0.1:11434/api/tags',timeout=4) as r:
+        return json.load(r)['models']
+
+
+def status():
+    v = vault()
+    print('Vault:', v)
+    print('Wiki:', v/'AI-Brain/08-Wiki')
+    for f in ('brain.py','hermes-memory-adapter.py','knowledge-search.py','maintenance/compiler.py','maintenance/maintenance.py','continuity/continuity.py','continuity/synthesis.py'):
+        p=APP/f
+        print(('OK      ' if p.is_file() and not p.is_symlink() else 'MISSING ')+str(p))
+    print('Model selector:', 'available' if shutil.which('hermes-select') else 'not found')
+    print('OpenAI profile:', 'present (authentication/inference not verified here)' if (HOME/'.hermes/profiles'/PROFILE/'config.yaml').is_file() else 'not found')
+    try:
+        ms=query_ollama(); print('Ollama models:', len(ms), '| verified default alias:', any(m.get('name')==MODEL for m in ms))
+    except (OSError,ValueError,KeyError) as e: print('Ollama unavailable:',str(e))
+    backups=archives(); print('Backup archives:',len(backups))
+    if backups: print('Newest archive:',backups[0])
+    run(systemctl('list-timers','--all',*TIMERS),check=False)
+    # Show last service result without dumping journal contents or credentials.
+    for service in SERVICES:
+        print('\n'+service)
+        run(systemctl('show',service,'--property=Result,ExecMainStatus,ActiveState'),check=False)
+
+
+def archives():
+    return sorted((p for p in (APP/'vault-backups').glob('ai-brain-*.tar.gz') if p.is_file() and not p.is_symlink()),reverse=True)
+
+
+def verify_archive(path):
+    seen=set()
+    with tarfile.open(path,'r:gz') as t:
+        for m in t:
+            p=Path(m.name)
+            need(not p.is_absolute() and '..' not in p.parts and p.parts and p.parts[0]=='AI-Brain','Unsafe archive path')
+            need(m.name not in seen,'Duplicate archive path')
+            seen.add(m.name)
+            need(m.isfile() or m.isdir(),'Archive contains nonregular entry')
+            if m.isfile():
+                with t.extractfile(m) as f:
+                    while f.read(1024*1024): pass
+    need('AI-Brain/06-System/System-Map.md' in seen,'Backup marker missing')
+    return len(seen)
+
+
+def audit():
+    vault()
+    commands=[py(APP/'maintenance/maintenance.py','--compiler',file(APP/'maintenance/compiler.py'),'--audit'),py(APP/'continuity/continuity.py','--compiler',file(APP/'maintenance/compiler.py'),'--synthesis',file(APP/'continuity/synthesis.py'),'--audit'),py(APP/'knowledge-search.py','--audit')]
+    return int(any([run(c,check=False)!=0 for c in commands]))
+
+
+def mcp_test(cloud=False):
+    vault()
+    profile=PROFILE if cloud else 'default'
+    return int(any([run(['hermes','-p',profile,'mcp','test',server],check=False)!=0 for server in SERVERS]))
+
+
+def require_local_vault():
+    vault()
+    need(any(m.get('name')==MODEL for m in query_ollama()),f'{MODEL} missing; no automatic downloads')
+
+
+def action(name):
+    if name=='status': status()
+    elif name=='audit': return audit()
+    elif name=='local': require_local_vault(); return run(local_cmd())
+    elif name=='full': require_local_vault(); return run(local_cmd(True))
+    elif name=='models': vault(); need(shutil.which('hermes-select'),'Existing hermes-select not found'); return run(['hermes-select'])
+    elif name=='cloud':
+        need((HOME/'.hermes/profiles'/PROFILE/'config.yaml').is_file(),'Cloud profile missing')
+        vault()
+        if confirm('Launch OpenAI with shared memory tools? Retrieved content may be sent to OpenAI and use your quota'):
+            return run(cloud_cmd(True))
+    elif name=='mcp': return mcp_test()
+    elif name=='cloud-mcp': return mcp_test(True)
+    elif name in ('ingest','backup','weekly'):
+        vault(); return run(systemctl('start','zarzor-brain-'+name+'.service'))
+    elif name=='verify-backup':
+        a=archives(); need(a,'No backup archives found'); print('Verified archive:',a[0], '| entries:',verify_archive(a[0]))
+    elif name=='logs':
+        return run(['journalctl','--user','-u',SERVICES[0],'-u',SERVICES[1],'-u',SERVICES[2],'-n','60','--no-pager'])
+    elif name=='pause':
+        if confirm('Disable and stop all three timers (running jobs are not interrupted)'):
+            return run(systemctl('disable','--now',*TIMERS))
+    elif name=='resume':
+        vault()
+        for unit in TIMERS: file(HOME/'.config/systemd/user'/unit)
+        if confirm('Enable all three existing maintenance timers'):
+            return run(systemctl('enable','--now',*TIMERS))
+    elif name=='search':
+        vault(); q=input('Search question: ').strip(); need(q,'Empty search'); return run(py(APP/'knowledge-search.py','--search',q,'--limit','5'))
+    else: raise RuntimeError('Unknown action')
+    return 0
+
+
+MENU=[('local','Launch local Brain'),('models','Choose local/cloud model (existing selector)'),('full','Launch full local Hermes'),('cloud','Launch OpenAI Brain (explicit opt-in)'),('status','System status and timers'),('audit','Audit sources, links and historical import'),('mcp','Test local MCP servers'),('cloud-mcp','Test OpenAI profile MCP servers (no inference)'),('search','Search compiled knowledge locally'),('ingest','Run ingestion now'),('backup','Create backup now'),('verify-backup','Verify newest backup archive'),('weekly','Run weekly audit/synthesis now'),('logs','Show maintenance logs'),('pause','Pause maintenance timers'),('resume','Resume maintenance timers')]
+
+
+def selftest():
+    assert local_cmd()[1:3]==['-p','default'] and local_cmd()[-2:]==['--toolsets',TOOLS]
+    assert 'http://127.0.0.1:11434/v1' in local_cmd() and '--toolsets' not in local_cmd(True)
+    assert cloud_cmd(True)[1:3]==['-p',PROFILE] and cloud_cmd(True)[-2:]==['--toolsets',TOOLS]
+    assert len(set(TIMERS))==3 and len(set(x[0] for x in MENU))==len(MENU)
+    import io
+    with tempfile.TemporaryDirectory() as tmp:
+        p=Path(tmp)/'good.tar.gz'
+        with tarfile.open(p,'w:gz') as t:
+            b=b'# Map'; m=tarfile.TarInfo('AI-Brain/06-System/System-Map.md'); m.size=len(b); t.addfile(m,io.BytesIO(b))
+        assert verify_archive(p)==1
+        for bad in ('../escape','/absolute','AI-Brain/../escape'):
+            with tarfile.open(p,'w:gz') as t:
+                m=tarfile.TarInfo(bad); t.addfile(m,io.BytesIO())
+            try: verify_archive(p)
+            except RuntimeError: pass
+            else: raise AssertionError('Unsafe archive accepted')
+        with tarfile.open(p,'w:gz') as t:
+            m=tarfile.TarInfo('AI-Brain/link'); m.type=tarfile.SYMTYPE; m.linkname='/etc'; t.addfile(m)
+        try: verify_archive(p)
+        except RuntimeError: pass
+        else: raise AssertionError('Symlink accepted')
+    print('PASS: explicit profile/endpoint selection, menu mapping, archive validation and unsafe archive rejection (isolated tests).')
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('action',nargs='?',choices=[x[0] for x in MENU if x[0] != 'search']+['search'])
+    p.add_argument('--self-test',action='store_true'); a=p.parse_args()
+    if a.self_test: selftest(); return 0
+    need(os.geteuid()!=0,'Run as your normal user, not sudo')
+    if a.action: return action(a.action)
+    while True:
+        print('\nZARZOR AI BRAIN V3 | MANAGEMENT CONSOLE')
+        for i,(_,label) in enumerate(MENU,1): print(f'{i:2}. {label}')
+        print(' 0. Exit')
+        try:
+            n=input('Select [1]: ').strip() or '1'
+            if n=='0': return 0
+            need(n.isdigit() and 1<=int(n)<=len(MENU),'Invalid selection')
+            result=action(MENU[int(n)-1][0]); print('Exit status:',result)
+        except (OSError,ValueError,KeyError,RuntimeError,subprocess.CalledProcessError) as e: print('Operation stopped:',e)
+        except (KeyboardInterrupt,EOFError): print('\nExiting.'); return 0
+
+
+if __name__=='__main__':
+    try: sys.exit(main())
+    except (OSError,ValueError,KeyError,RuntimeError,subprocess.CalledProcessError) as e:
+        print('ERROR:',e,file=sys.stderr); sys.exit(1)
+    except (KeyboardInterrupt,EOFError): sys.exit(130)
