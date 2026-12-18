@@ -3,7 +3,8 @@
 ## Quick start
 
 Use the [one-line installer in the README](../README.md#install-on-linux)
-from an authenticated GitHub account, or run `bash install.sh` from a clone.
+from any Linux terminal, or run `bash install.sh` from a clone. Public
+installation does not require GitHub authentication.
 You can restart setup after a failure; it does not silently overwrite different
 runtime files, existing vault configuration, model aliases, or MCP definitions.
 
@@ -47,7 +48,7 @@ captured services/launchers rely on it.
 
 | Symptom | What to check |
 | --- | --- |
-| Private repo download fails | `gh auth status`, repo access, and the token's repository Contents permission. Run `gh auth login` if necessary. |
+| Installer download fails | Verify the repository is public and the raw installer URL is reachable. If using a private fork, authenticate and clone it before running `bash install.sh`. |
 | Ollama unavailable | `ollama list`; `curl -fsS http://127.0.0.1:11434/api/tags`; ensure the local service is running. Do not expose it to the LAN. |
 | Model rejected | Must advertise completion/tools and at least 64K native context. Pick a supported model, not a cloud tag. |
 | Out of memory or slow | Use a smaller 64K-capable model on fresh setup; avoid running multiple large models simultaneously. The captured wiki runtime has fixed context requests. |

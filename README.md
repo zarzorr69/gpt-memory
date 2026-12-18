@@ -13,26 +13,15 @@ choose a drive/vault and a compatible local model; configures the memory
 runtime, Hermes profile, skills, MCP, Agent Client plugin files, and optional
 maintenance and browser capture. Existing installations are reused.
 
-**This repository is private.** First install GitHub CLI and curl if necessary
-and authenticate with an account that has repository access:
+**No GitHub account or token is needed for the public installation.** Paste this
+single line into your Linux terminal (including fish):
 
 ```sh
-gh auth login
+bash -c 'set -e; f=$(mktemp); trap "rm -f \"$f\"" EXIT; curl -fsSL --proto "=https" --proto-redir "=https" https://raw.githubusercontent.com/zarzorr69/gpt-memory/main/install.sh -o "$f"; bash "$f"'
 ```
 
-Then paste this single line into your terminal (including fish):
-
-```sh
-bash -c 'set -euo pipefail; f=$(mktemp); trap "rm -f \"$f\"" EXIT; token=$(gh auth token); printf "header = \"Authorization: Bearer %s\"\n" "$token" | curl -fsSL --proto "=https" --proto-redir "=https" -K - -H "Accept: application/vnd.github.raw+json" "https://api.github.com/repos/zarzorr69/gpt-memory/contents/install.sh?ref=main" -o "$f"; unset token; bash "$f"'
-```
-
-It downloads the installer to a temporary file before executing it. If the
-repository is deliberately made public by its owner in the future, the public
-one-line alternative is:
-
-```sh
-bash -c 'set -e; f=$(mktemp); trap "rm -f \"$f\"" EXIT; curl -fsSL --proto "=https" --proto-redir "=https" https://raw.githubusercontent.com/zarzorr69/gpt-memory/main/install.sh -o "$f"; bash "$f"' 
-```
+The command downloads the installer to a temporary file before executing it.
+If the public download returns 404, check the repository's visibility.
 
 For an existing clone (or to inspect the script before running it):
 ```sh
@@ -42,8 +31,8 @@ bash install.sh
 
 The script is interactive; review each installation and opt-in. It uses sudo
 only for system packages and Ollama's service as needed, never for user data
-or the whole installer. Keep the repository private; the GitHub token is not
-stored by the installer. **No login to a cloud AI provider is required.**
+or the whole installer. Keep your personal vault, configuration, credentials,
+and raw conversation archives private; do not commit them to this repository. **No login to a cloud AI provider is required.**
 
 ### What the wizard does
 
