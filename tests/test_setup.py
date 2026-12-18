@@ -15,6 +15,106 @@ spec.loader.exec_module(s)
 
 
 class SetupTests(unittest.TestCase):
+    # Names from the official 1.15.1 download links, with synthetic HTTPS URLs:
+    # the release has an amd64 deb, generic x86_64 AppImage and ARM64 AppImage.
+    OBSIDIAN_ASSETS = {
+        "obsidian_1.15.1_amd64.deb": "https://example.invalid/amd64.deb",
+        "Obsidian-1.15.1.AppImage": "https://example.invalid/amd64.AppImage",
+        "Obsidian-1.15.1-arm64.AppImage": "https://example.invalid/arm64.AppImage",
+    }
+
+    def test_obsidian_architecture_and_package_preference(self):
+        assets = self.OBSIDIAN_ASSETS
+        cases = [
+            ("x86_64", True, "deb", "obsidian_1.15.1_amd64.deb"),
+            ("aarch64", True, "appimage", "Obsidian-1.15.1-arm64.AppImage"),
+            ("arm64", True, "appimage", "Obsidian-1.15.1-arm64.AppImage"),
+            ("x86_64", False, "appimage", "Obsidian-1.15.1.AppImage"),
+            ("aarch64", False, "appimage", "Obsidian-1.15.1-arm64.AppImage"),
+        ]
+        for arch, prefer_deb, kind, name in cases:
+            with self.subTest(arch=arch, prefer_deb=prefer_deb):
+                self.assertEqual(s.select_obsidian_asset(assets, arch, prefer_deb),
+                                 (kind, name, assets[name]))
+        future = dict(assets, **{"obsidian_1.15.1_arm64.deb": "https://example.invalid/arm64.deb"})
+        self.assertEqual(s.select_obsidian_asset(future, "aarch64", True),
+                         ("deb", "obsidian_1.15.1_arm64.deb", future["obsidian_1.15.1_arm64.deb"]))
+
+    def test_obsidian_missing_and_ambiguous_assets_fail_closed(self):
+        for assets, arch in (
+            ({"obsidian_1.15.1_amd64.deb": "url", "Obsidian-1.15.1.AppImage": "url"}, "aarch64"),
+            ({"Obsidian-1.15.1-armhf.AppImage": "url"}, "x86_64"),
+            ({"Obsidian-1.15.1-arm64.AppImage": "url",
+              "Obsidian-1.15.1-aarch64.AppImage": "url"}, "aarch64"),
+            ({"obsidian_1.15.1_amd64.deb": "url",
+              "obsidian_1.15.2_amd64.deb": "url", "Obsidian-1.15.1.AppImage": "url"}, "x86_64"),
+            (self.OBSIDIAN_ASSETS, "riscv64"),
+        ):
+            with self.subTest(arch=arch, assets=list(assets)), self.assertRaises(RuntimeError):
+                s.select_obsidian_asset(assets, arch, True)
+
+    def test_obsidian_arm64_debian_falls_back_and_installs_launcher(self):
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            binary = home/".local/bin"
+            def fake_download(url, path):
+                Path(path).write_bytes(b"mock ARM64 AppImage")
+            with patch.object(s, "HOME", home), patch.object(s, "BIN", binary), \
+                 patch.object(s, "executable", side_effect=lambda name: "/usr/bin/apt-get" if name == "apt-get" else None), \
+                 patch.object(s.platform, "machine", return_value="aarch64"), \
+                 patch.object(s, "confirm", return_value=True), \
+                 patch.object(s, "github_release", return_value=self.OBSIDIAN_ASSETS), \
+                 patch.object(s, "download", side_effect=fake_download) as download, \
+                 patch.object(s, "run") as run:
+                self.assertTrue(s.ensure_obsidian())
+                run.assert_not_called()  # no sudo and no amd64 apt installation
+                self.assertEqual(download.call_args.args[0], self.OBSIDIAN_ASSETS["Obsidian-1.15.1-arm64.AppImage"])
+                app = home/".local/opt/obsidian/Obsidian.AppImage"
+                self.assertEqual(app.read_bytes(), b"mock ARM64 AppImage")
+                self.assertTrue(os.access(app, os.X_OK))
+                self.assertTrue(os.access(binary/"obsidian", os.X_OK))
+                self.assertIn('exec "$HOME/.local/opt/obsidian/Obsidian.AppImage" "$@"',
+                              (binary/"obsidian").read_text())
+                self.assertTrue((home/".local/share/applications/gpt-memory-obsidian.desktop").is_file())
+                # Existing image is never overwritten when its launcher is missing.
+                (binary/"obsidian").unlink()
+                with self.assertRaises(RuntimeError):
+                    s.ensure_obsidian()
+                self.assertEqual(app.read_bytes(), b"mock ARM64 AppImage")
+                self.assertEqual(download.call_count, 1)
+
+    def test_obsidian_x86_64_debian_still_installs_deb_and_failure_stops(self):
+        def fake_download(url, path):
+            Path(path).write_bytes(b"mock deb")
+        with patch.object(s, "executable", side_effect=lambda name: "/usr/bin/apt-get" if name == "apt-get" else None), \
+             patch.object(s.platform, "machine", return_value="x86_64"), \
+             patch.object(s, "confirm", return_value=True), \
+             patch.object(s, "github_release", return_value=self.OBSIDIAN_ASSETS), \
+             patch.object(s, "download", side_effect=fake_download) as download, \
+             patch.object(s, "run") as run:
+            self.assertTrue(s.ensure_obsidian())
+            self.assertEqual(run.call_args.args[:3], ("sudo", "apt-get", "install"))
+            self.assertEqual(Path(run.call_args.args[3]).name, "obsidian_1.15.1_amd64.deb")
+            run.side_effect = subprocess.CalledProcessError(1, "apt-get")
+            with self.assertRaises(subprocess.CalledProcessError):
+                s.ensure_obsidian()
+            self.assertEqual(download.call_count, 2)
+            self.assertTrue(all(call.args[0].endswith(".deb") for call in download.call_args_list))
+
+    def test_obsidian_existing_and_arch_paths_unchanged(self):
+        for commands, expected in (({"obsidian"}, None), ({"pacman"}, ("sudo", "pacman", "-S", "--needed", "obsidian"))):
+            with self.subTest(commands=commands), \
+                 patch.object(s, "executable", side_effect=lambda name: "/usr/bin/"+name if name in commands else None), \
+                 patch.object(s, "confirm", return_value=True), \
+                 patch.object(s, "github_release") as release, \
+                 patch.object(s, "run") as run:
+                self.assertTrue(s.ensure_obsidian())
+                release.assert_not_called()
+                if expected is None:
+                    run.assert_not_called()
+                else:
+                    run.assert_called_once_with(*expected)
+
     def test_model_validation(self):
         self.assertEqual(s.model_name("qwen3-vl:8b-instruct"),"qwen3-vl:8b-instruct")
         self.assertEqual(s.model_name("test-model"),"test-model:latest")

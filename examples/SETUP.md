@@ -3,8 +3,7 @@
 ## Quick start
 
 Use the [one-line installer in the README](../README.md#install-on-linux)
-from any Linux terminal, or run `bash install.sh` from a clone. Public
-installation does not require GitHub authentication.
+from an authenticated GitHub account, or run `bash install.sh` from a clone.
 You can restart setup after a failure; it does not silently overwrite different
 runtime files, existing vault configuration, model aliases, or MCP definitions.
 
@@ -25,6 +24,36 @@ changing the compiler's alias is a separate reviewed operation. An existing
 non-local profile is not overwritten. The installer requires the standard
 `~/.local/share`, `~/.config` and `~/.local/bin/hermes` layout because the
 captured services/launchers rely on it.
+
+## Obsidian on Debian/Ubuntu ARM64
+
+The wizard prefers an official `.deb` matching your architecture when
+`apt-get` is installed. If the release has no matching Debian package, it
+uses the matching native AppImage instead. For example, Obsidian 1.15.1
+provides an AMD64 Debian package and an ARM64 AppImage. This fallback does not
+install the AMD64 package on ARM64, and does not hide a failed Debian package
+installation by switching formats.
+
+If you need to install Obsidian manually on an AArch64/ARM64 Linux desktop,
+download the **AppImage (AArch64, ARM64)** from the
+[official download page](https://obsidian.md/download). For example, after
+downloading version 1.15.1, run the following from your own account (adjust
+the version in the filename for newer releases). Only use these commands if
+neither destination already exists; preserve any existing installation.
+
+```sh
+mkdir -p ~/.local/opt/obsidian ~/.local/bin
+install -m 755 ~/Downloads/Obsidian-1.15.1-arm64.AppImage ~/.local/opt/obsidian/Obsidian.AppImage
+ln -s ~/.local/opt/obsidian/Obsidian.AppImage ~/.local/bin/obsidian
+~/.local/bin/obsidian
+```
+
+If the AppImage reports a missing FUSE runtime, consult the
+[AppImage FUSE troubleshooting guide](https://docs.appimage.org/user-guide/troubleshooting/fuse.html)
+for your specific distribution. Do not disable Electron sandboxing to make
+the application launch. Rerun GPT Memory setup once native Obsidian works;
+the installer detects the existing executable and continues. A successful
+AppImage selection is not proof of live GUI launch or ACP compatibility.
 
 ## Finish and test
 
@@ -48,7 +77,7 @@ captured services/launchers rely on it.
 
 | Symptom | What to check |
 | --- | --- |
-| Installer download fails | Verify the repository is public and the raw installer URL is reachable. If using a private fork, authenticate and clone it before running `bash install.sh`. |
+| Private repo download fails | `gh auth status`, repo access, and the token's repository Contents permission. Run `gh auth login` if necessary. |
 | Ollama unavailable | `ollama list`; `curl -fsS http://127.0.0.1:11434/api/tags`; ensure the local service is running. Do not expose it to the LAN. |
 | Model rejected | Must advertise completion/tools and at least 64K native context. Pick a supported model, not a cloud tag. |
 | Out of memory or slow | Use a smaller 64K-capable model on fresh setup; avoid running multiple large models simultaneously. The captured wiki runtime has fixed context requests. |

@@ -438,6 +438,35 @@ def github_release(repo):
     return {a["name"]: a["browser_download_url"] for a in body["assets"]}
 
 
+def select_obsidian_asset(assets, arch, prefer_deb):
+    """Choose exactly one official asset for this architecture.
+
+    Debian/Ubuntu can use an AppImage when that release has no matching deb.
+    A failed or ambiguous deb install is not a reason to silently switch.
+    """
+    arch = {"amd64": "x86_64", "arm64": "aarch64"}.get(arch, arch)
+    need(arch in ("x86_64", "aarch64"),
+         "Unsupported desktop architecture for automatic Obsidian install")
+    suffix = "amd64" if arch == "x86_64" else "arm64"
+    if prefer_deb:
+        candidates = [(n, u) for n, u in assets.items()
+                      if re.fullmatch(r"obsidian_[0-9]+(?:\.[0-9]+)+_" + suffix + r"\.deb", n, re.I)]
+        need(len(candidates) <= 1, "Ambiguous official Obsidian .deb; install manually")
+        if candidates:
+            return "deb", *candidates[0]
+
+    # Upstream's unsuffixed AppImage is x86_64; ARM64 has an explicit suffix.
+    # Do not assume an arbitrary non-ARM64 AppImage is x86_64.
+    variant = (r"(?:[-_](?:amd64|x86_64|x64))?" if arch == "x86_64"
+               else r"[-_](?:arm64|aarch64)")
+    candidates = [(n, u) for n, u in assets.items()
+                  if re.fullmatch(r"Obsidian-[0-9]+(?:\.[0-9]+)+" + variant + r"\.AppImage", n, re.I)]
+    need(len(candidates) == 1,
+         f"Could not identify exactly one official Obsidian AppImage for {arch}; "
+         "install manually from https://obsidian.md/download")
+    return "appimage", *candidates[0]
+
+
 def ensure_obsidian():
     if executable("obsidian"):
         print("Obsidian: installed native executable")
@@ -454,30 +483,29 @@ def ensure_obsidian():
         run("sudo", "pacman", "-S", "--needed", "obsidian")
         return True
     arch = platform.machine()
+    arch = {"amd64": "x86_64", "arm64": "aarch64"}.get(arch, arch)
     need(arch in ("x86_64", "aarch64"), "Unsupported desktop architecture for automatic Obsidian install")
     need(confirm("Download official native Obsidian release?"), "Obsidian installation declined")
     assets = github_release("obsidianmd/obsidian-releases")
-    suffix = "amd64" if arch=="x86_64" else "arm64"
-    if executable("apt-get"):
-        candidates = [(n,u) for n,u in assets.items() if n.endswith("_"+suffix+".deb")]
-        need(len(candidates)==1, "Could not identify official Obsidian .deb; install manually")
+    prefer_deb = bool(executable("apt-get"))
+    kind, filename, url = select_obsidian_asset(assets, arch, prefer_deb)
+    if kind == "deb":
         with tempfile.TemporaryDirectory(prefix="gpt-memory-obsidian-") as tmp:
             # apt's sandbox user needs access to the downloaded package.
             os.chmod(tmp,0o755)
-            path=Path(tmp)/candidates[0][0]
-            download(candidates[0][1],path)
+            path=Path(tmp)/filename
+            download(url,path)
             path.chmod(0o644)
             run("sudo","apt-get","install",path)
     else:
-        candidates=[(n,u) for n,u in assets.items() if n.endswith(".AppImage") and
-                    (("arm64" in n.lower() or "aarch64" in n.lower()) == (arch=="aarch64"))]
-        need(len(candidates)==1, "Could not identify official native Obsidian AppImage; install manually")
+        if prefer_deb:
+            print(f"No matching Obsidian .deb for {arch}; using {filename} instead.")
         target=HOME/".local/opt/obsidian/Obsidian.AppImage"
         safe_path(target).parent.mkdir(parents=True,exist_ok=True)
         need(not target.exists(), "AppImage already exists without launcher; review manually")
         with tempfile.TemporaryDirectory(prefix="gpt-memory-obsidian-") as tmp:
             path=Path(tmp)/"Obsidian.AppImage"
-            download(candidates[0][1], path)
+            download(url, path)
             put_missing(target,path.read_bytes(),0o700)
         put_missing(BIN/"obsidian", b'#!/bin/sh\nexec "$HOME/.local/opt/obsidian/Obsidian.AppImage" "$@"\n',0o700)
         put_missing(HOME/".local/share/applications/gpt-memory-obsidian.desktop",

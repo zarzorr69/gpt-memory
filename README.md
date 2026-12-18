@@ -42,7 +42,7 @@ and raw conversation archives private; do not commit them to this repository. **
 | Ollama | Reuses running server; offers installed compatible models or downloads the recommended Qwen3-VL 8B Instruct / selected local model. |
 | Hermes | Installs if missing, sets up a dedicated `zarzor-obsidian` local profile and a fresh default profile; preserves existing accounts. |
 | MCP and skills | Registers shared memory and current knowledge search, installs prefetch and shared-memory skill, merges guidance into personas; optional Codex integration. |
-| Obsidian | Installs native desktop app and offers official Agent Client plugin files in the chosen vault. |
+| Obsidian | Installs the native desktop app and offers official Agent Client plugin files in the chosen vault. Debian/Ubuntu prefer a matching `.deb`, with a native AppImage fallback (including ARM64). |
 | Maintenance | Optional user timers for daily ingestion, backup and weekly synthesis/audit. |
 | ChatGPT sync | Explicit opt-in for rendered conversation capture, local SQLite archive, native bridge and worker. |
 | Checks | Verifies the pinned source snapshot, MCP discovery, Hermes ACP, compiler self-test; offers real ACP session creation and local inference tests. |
